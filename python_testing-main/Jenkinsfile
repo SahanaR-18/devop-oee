@@ -46,12 +46,12 @@ pipeline {
         }
 
         stage('Code Quality Check') {
-            steps {
-                dir('python_testing-main') {
-                    bat '"%VENV_PYTHON%" -m ruff check app.py test_app.py'
-                }
-            }
+    steps {
+        dir('python_testing-main') {
+            bat '"%VENV_PYTHON%" -m ruff check app.py test_app.py'
         }
+    }
+}
 
         stage('Run Tests with Coverage') {
             steps {
