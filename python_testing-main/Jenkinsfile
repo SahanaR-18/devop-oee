@@ -7,12 +7,14 @@ pipeline {
         VENV_DIR = '.venv'
         VENV_PYTHON = '.venv\\Scripts\\python.exe'
         DOCKER = 'C:\\Users\\sahan\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe'
+
         IMAGE_NAME = 'jenkins-devops-app'
         CONTAINER_NAME = 'jenkins-devops-app'
         HOST_PORT = '5001'
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 echo 'Code retrieved from GitHub.'
@@ -26,6 +28,7 @@ pipeline {
                         "%PYTHON%" --version
                         "%PYTHON%" -m pip --version
                         "%DOCKER%" --version
+                        "%DOCKER%" info
                     '''
                 }
             }
@@ -38,6 +41,7 @@ pipeline {
                         if not exist "%VENV_PYTHON%" (
                             "%PYTHON%" -m venv "%VENV_DIR%"
                         )
+
                         "%VENV_PYTHON%" -m pip install --upgrade pip
                         "%VENV_PYTHON%" -m pip install -r requirements.txt
                     '''
@@ -46,17 +50,19 @@ pipeline {
         }
 
         stage('Code Quality Check') {
-    steps {
-        dir('python_testing-main') {
-            bat '"%VENV_PYTHON%" -m ruff check app.py test_app.py'
+            steps {
+                dir('python_testing-main') {
+                    bat '"%VENV_PYTHON%" -m ruff check app.py test_app.py'
+                }
+            }
         }
-    }
-}
 
         stage('Run Tests with Coverage') {
             steps {
                 dir('python_testing-main') {
-                    bat '"%VENV_PYTHON%" -m pytest --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml --junitxml=test-results.xml -v'
+                    bat '''
+                        "%VENV_PYTHON%" -m pytest --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml --junitxml=test-results.xml -v
+                    '''
                 }
             }
         }
@@ -72,7 +78,15 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 dir('python_testing-main') {
-                    bat '"%DOCKER%" build -t %IMAGE_NAME% .'
+                    bat '''
+                        echo Building Docker Image...
+
+                        "%DOCKER%" build --progress=plain -t %IMAGE_NAME% .
+
+                        if errorlevel 1 exit /b 1
+
+                        echo Docker Image Built Successfully!
+                    '''
                 }
             }
         }
@@ -81,8 +95,15 @@ pipeline {
             steps {
                 dir('python_testing-main') {
                     bat '''
+                        echo Deploying Docker Container...
+
                         "%DOCKER%" rm -f %CONTAINER_NAME% 2>NUL
+
                         "%DOCKER%" run -d --name %CONTAINER_NAME% -p %HOST_PORT%:5000 --restart unless-stopped %IMAGE_NAME%
+
+                        if errorlevel 1 exit /b 1
+
+                        echo Application Deployed Successfully!
                     '''
                 }
             }
